@@ -1,0 +1,25 @@
+name: VxCloud CI - C++ (vxsample-cpp)
+# CI/CD pipeline created via VxCloud. Builds the C++ service container and smoke-tests /health.
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build C++ image (g++ -std=c++17 via Dockerfile)
+        run: docker build -t vxsample-cpp:${{ github.sha }} .
+      - name: Run container
+        run: docker run -d --name cpp-app -p 8080:8080 vxsample-cpp:${{ github.sha }}
+      - name: Smoke test /health
+        run: |
+          for i in $(seq 1 15); do
+            if curl -fsS http://localhost:8080/health; then echo "OK healthy"; exit 0; fi
+            sleep 2
+          done
+          echo "health check failed"; docker logs cpp-app; exit 1
+      - name: Cleanup
+        if: always()
+        run: docker rm -f cpp-app || true
